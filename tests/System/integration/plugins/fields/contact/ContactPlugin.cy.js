@@ -32,8 +32,9 @@ describe('Test that the contact fields plugin', () => {
   it('can create a contact field', () => {
     cy.doAdministratorLogin();
     cy.visit('/administrator/index.php?option=com_fields&task=field.add&context=com_content.article');
-    cy.get('#jform_type').select('contact');
     cy.get('#jform_title').clear().type('Test contact field');
+    cy.get('#jform_type').select('contact');
+    cy.get('#jform_fieldparams_allow_new').should('exist');
     cy.clickToolbarButton('Save & Close');
 
     cy.checkForSystemMessage('Field saved');
@@ -86,7 +87,7 @@ describe('Test that the contact fields plugin', () => {
     createFieldWithContact({}, { link_contact: 1 }).then((contact) => {
       cy.visit(`/index.php?option=com_content&view=article&id=${article.id}&catid=${article.catid}`);
 
-      cy.contains('a', 'Test contact').should('have.attr', 'href').and('contain', `id=${contact.id}`);
+      cy.contains('a', 'Test contact').should('have.attr', 'href').and('contain', contact.alias);
     });
   });
 
