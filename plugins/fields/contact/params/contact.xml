@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<form>
+	<field
+		name="default_value"
+		type="modal_contact"
+		label="PLG_FIELDS_CONTACT_DEFAULT_VALUE_LABEL"
+		addfieldprefix="Joomla\Component\Contact\Administrator\Field"
+		select="true"
+		new="true"
+		edit="true"
+		clear="true"
+	/>
+	<fields name="fieldparams">
+		<fieldset name="fieldparams">
+			<field
+				name="allow_new"
+				type="list"
+				label="PLG_FIELDS_CONTACT_PARAMS_ALLOW_NEW_LABEL"
+				description="PLG_FIELDS_CONTACT_PARAMS_ALLOW_NEW_DESC"
+				filter="integer"
+				validate="options"
+				>
+				<option value="">COM_FIELDS_FIELD_USE_GLOBAL</option>
+				<option value="1">JYES</option>
+				<option value="0">JNO</option>
+			</field>
+
+			<field
+				name="allow_edit"
+				type="list"
+				label="PLG_FIELDS_CONTACT_PARAMS_ALLOW_EDIT_LABEL"
+				description="PLG_FIELDS_CONTACT_PARAMS_ALLOW_EDIT_DESC"
+				filter="integer"
+				validate="options"
+				>
+				<option value="">COM_FIELDS_FIELD_USE_GLOBAL</option>
+				<option value="1">JYES</option>
+				<option value="0">JNO</option>
+			</field>
+
+			<field
+				name="show_archived"
+				type="list"
+				label="PLG_FIELDS_CONTACT_PARAMS_SHOW_ARCHIVED_LABEL"
+				description="PLG_FIELDS_CONTACT_PARAMS_SHOW_ARCHIVED_DESC"
+				filter="integer"
+				validate="options"
+				>
+				<option value="">COM_FIELDS_FIELD_USE_GLOBAL</option>
+				<option value="1">JYES</option>
+				<option value="0">JNO</option>
+			</field>
+
+			<field
+				name="link_contact"
+				type="list"
+				label="PLG_FIELDS_CONTACT_PARAMS_LINK_CONTACT_LABEL"
+				description="PLG_FIELDS_CONTACT_PARAMS_LINK_CONTACT_DESC"
+				filter="integer"
+				validate="options"
+				>
+				<option value="">COM_FIELDS_FIELD_USE_GLOBAL</option>
+				<option value="1">JYES</option>
+				<option value="0">JNO</option>
+			</field>
+		</fieldset>
+	</fields>
+</form>
