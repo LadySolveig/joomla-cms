@@ -12,6 +12,7 @@ namespace Joomla\Component\Media\Site\Dispatcher;
 
 use Joomla\CMS\Access\Exception\NotAllowed;
 use Joomla\CMS\Dispatcher\ComponentDispatcher;
+use Joomla\CMS\Media\MediaGrants;
 use Joomla\CMS\MVC\Controller\BaseController;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -51,6 +52,14 @@ class Dispatcher extends ComponentDispatcher
     protected function checkAccess()
     {
         $user = $this->app->getIdentity();
+
+        // A request to the API with a valid grant is checked by the API controller
+        if (
+            str_starts_with($this->input->getCmd('task', ''), 'api.')
+            && (new MediaGrants($this->app->getSession(), (int) $user->id))->get($this->input->getCmd('grant', '')) !== null
+        ) {
+            return;
+        }
 
         // Access check
         if (
