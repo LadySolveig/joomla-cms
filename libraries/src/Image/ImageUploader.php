@@ -7,18 +7,20 @@
  * @license    GNU General Public License version 2 or later; see LICENSE.txt
  */
 
-namespace Joomla\CMS\Helper;
+namespace Joomla\CMS\Image;
 
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Event\Model\AfterSaveEvent;
 use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Filter\InputFilter;
+use Joomla\CMS\Helper\MediaHelper;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
 use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\Utility\Utility;
+use Joomla\Event\DispatcherInterface;
 use Joomla\Filesystem\File;
 use Joomla\Filesystem\Path;
 
@@ -27,14 +29,34 @@ use Joomla\Filesystem\Path;
 // phpcs:enable PSR1.Files.SideEffects
 
 /**
- * Image uploads of the form field "imageupload".
+ * Service for the image uploads of the form field "imageupload".
  *
  * An image is stored in a temporary folder first and moved to its place when the form is saved.
  *
  * @since  __DEPLOY_VERSION__
  */
-class ImageUploadHelper
+class ImageUploader
 {
+    /**
+     * The event dispatcher.
+     *
+     * @var    DispatcherInterface
+     * @since  __DEPLOY_VERSION__
+     */
+    private DispatcherInterface $dispatcher;
+
+    /**
+     * Constructor.
+     *
+     * @param   DispatcherInterface  $dispatcher  The event dispatcher.
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function __construct(DispatcherInterface $dispatcher)
+    {
+        $this->dispatcher = $dispatcher;
+    }
+
     /**
      * The name of the folder for temporary uploads, inside the upload folder.
      *
@@ -227,7 +249,7 @@ class ImageUploadHelper
         $object->data      = (string) file_get_contents($tmpName);
         $object->extension = $extension;
 
-        $dispatcher = Factory::getApplication()->getDispatcher();
+        $dispatcher = $this->dispatcher;
         PluginHelper::importPlugin('content', null, true, $dispatcher);
         PluginHelper::importPlugin('media-action', null, true, $dispatcher);
 

@@ -9,9 +9,10 @@
 
 namespace Joomla\CMS\Form\Field;
 
+use Joomla\CMS\Factory;
 use Joomla\CMS\Form\FormField;
-use Joomla\CMS\Helper\ImageUploadHelper;
 use Joomla\CMS\HTML\HTMLHelper;
+use Joomla\CMS\Image\ImageUploader;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -21,7 +22,7 @@ use Joomla\CMS\HTML\HTMLHelper;
  * Form field to upload one image, for users without access to the media manager.
  *
  * The image is sent to the URL of the attribute "uploadurl". The extension that uses the field checks the
- * permissions there, stores the image with ImageUploadHelper::storeTempImage() and moves it when the form is saved.
+ * permissions there, stores the image with ImageUploader::storeTempImage() and moves it when the form is saved.
  *
  * @since  __DEPLOY_VERSION__
  */
@@ -76,7 +77,7 @@ class ImageuploadField extends FormField
 
         if ($result) {
             $this->uploadUrl = (string) $this->element['uploadurl'];
-            $this->maxSize   = (new ImageUploadHelper())->getMaxUploadSize((int) $this->element['maxsize']);
+            $this->maxSize   = Factory::getContainer()->get(ImageUploader::class)->getMaxUploadSize((int) $this->element['maxsize']);
         }
 
         return $result;
@@ -96,7 +97,7 @@ class ImageuploadField extends FormField
         $data['uploadUrl']    = $this->uploadUrl;
         $data['maxSize']      = $this->maxSize;
         $data['maxSizeLabel'] = HTMLHelper::_('number.bytes', $this->maxSize);
-        $data['imagesExt']    = (new ImageUploadHelper())->getImageExtensions();
+        $data['imagesExt']    = Factory::getContainer()->get(ImageUploader::class)->getImageExtensions();
 
         return $data;
     }

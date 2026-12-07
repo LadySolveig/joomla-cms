@@ -14,9 +14,9 @@ use Joomla\CMS\Application\ApplicationHelper;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
-use Joomla\CMS\Helper\ImageUploadHelper;
 use Joomla\CMS\Helper\MediaHelper;
 use Joomla\CMS\Helper\TagsHelper;
+use Joomla\CMS\Image\ImageUploader;
 use Joomla\CMS\Language\Associations;
 use Joomla\CMS\Language\Multilanguage;
 use Joomla\CMS\Language\Text;
@@ -186,7 +186,7 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
             $data['associations'] = $associations;
         }
 
-        $helper   = new ImageUploadHelper();
+        $uploader = Factory::getContainer()->get(ImageUploader::class);
         $folder   = $this->getImageUploadFolder();
         $previous = null;
 
@@ -200,14 +200,14 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
 
             if ($image !== '' && $image !== $stored) {
                 $name  = ApplicationHelper::stringURLSafe((string) ($data['alias'] ?? '') ?: (string) ($data['name'] ?? '')) ?: 'contact';
-                $moved = $helper->getTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT) === null ? null
-                    : $helper->moveTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT, $name . '-' . bin2hex(random_bytes(4)));
+                $moved = $uploader->getTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT) === null ? null
+                    : $uploader->moveTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT, $name . '-' . bin2hex(random_bytes(4)));
 
                 if ($moved === null) {
                     Factory::getApplication()->enqueueMessage(Text::_('COM_CONTACT_ERROR_CONTACT_IMAGE_NOT_SAVED'), 'error');
                 }
 
-                $image = $moved === null ? $stored : $helper->getMediaFieldValue($moved);
+                $image = $moved === null ? $stored : $uploader->getMediaFieldValue($moved);
             }
 
             $data['image'] = $image;
@@ -235,12 +235,12 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
      */
     public function removeUploadedImages(): void
     {
-        $helper = new ImageUploadHelper();
-        $folder = $this->getImageUploadFolder();
+        $uploader = Factory::getContainer()->get(ImageUploader::class);
+        $folder   = $this->getImageUploadFolder();
 
         if ($folder !== null) {
-            $helper->removeTempImages($folder, self::IMAGE_UPLOAD_CONTEXT);
-            $helper->resetUploadId(self::IMAGE_UPLOAD_CONTEXT);
+            $uploader->removeTempImages($folder, self::IMAGE_UPLOAD_CONTEXT);
+            $uploader->resetUploadId(self::IMAGE_UPLOAD_CONTEXT);
         }
     }
 
@@ -255,7 +255,7 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
     {
         $directory = trim((string) ComponentHelper::getParams('com_contact')->get('upload_directory', ''));
 
-        return (new ImageUploadHelper())->getUploadFolder($directory !== '' ? $directory : self::IMAGE_UPLOAD_DIRECTORY);
+        return Factory::getContainer()->get(ImageUploader::class)->getUploadFolder($directory !== '' ? $directory : self::IMAGE_UPLOAD_DIRECTORY);
     }
 
     /**
