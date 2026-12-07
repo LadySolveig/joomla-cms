@@ -1,101 +1,75 @@
+// Looks like the media field: the same preview, input group and buttons
 joomla-field-imageupload {
   display: block;
-  max-width: 22rem;
 }
 
-joomla-field-imageupload .field-imageupload-wrapper {
-  display: grid;
-  place-content: stretch;
-  align-items: center;
-}
-
-joomla-field-imageupload .field-imageupload-wrapper > * {
-  grid-area: 1 / 1;
-}
-
-joomla-field-imageupload .field-imageupload-file {
+joomla-field-imageupload .field-media-preview {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 180px;
-  padding: .5rem;
-  text-align: center;
-  cursor: pointer;
+  max-width: 356px;
+  height: 180px;
+  padding: 10px;
+  overflow: hidden;
   background-color: #f2f2f2;
-  border: 2px dashed rgba(0, 0, 0, .4);
-  border-radius: .25rem;
+  border: 1px solid rgba(0, 0, 0, .15);
+  border-width: 1px 1px 0;
+  border-radius: .25rem .25rem 0 0;
 }
 
-joomla-field-imageupload .field-imageupload-file:focus-within {
-  outline: 2px solid currentcolor;
-  outline-offset: 2px;
+joomla-field-imageupload .field-media-preview-icon {
+  width: 7rem;
+  height: 7rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='rgba(0,0,0,.25)' d='M464 64H48C21.49 64 0 85.49 0 112v288c0 26.51 21.49 48 48 48h416c26.51 0 48-21.49 48-48V112c0-26.51-21.49-48-48-48zm-6 336H54a6 6 0 0 1-6-6V118a6 6 0 0 1 6-6h404a6 6 0 0 1 6 6v276a6 6 0 0 1-6 6zM128 152c-22.091 0-40 17.909-40 40s17.909 40 40 40 40-17.909 40-40-17.909-40-40-40zM96 352h320v-80l-87.515-87.515c-4.686-4.686-12.284-4.686-16.971 0L192 304l-39.515-39.515c-4.686-4.686-12.284-4.686-16.971 0L96 304v48z'/%3E%3C/svg%3E");
+  background-size: 7rem;
 }
 
-joomla-field-imageupload .field-imageupload-file input[type="file"] {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  cursor: pointer;
-  opacity: 0;
+joomla-field-imageupload .field-media-input {
+  border-top-left-radius: 0;
+  border-start-start-radius: 0;
 }
 
-joomla-field-imageupload .field-imageupload-file label {
-  padding: .25rem .5rem;
-  margin: 0;
-  color: #212529;
-  background: rgba(255, 255, 255, .85);
-  transition: opacity .3s ease-in-out;
+joomla-field-imageupload .input-group > .btn.button-select,
+joomla-field-imageupload .button-clear {
+  border-top-right-radius: 0;
+  border-start-end-radius: 0;
 }
 
-joomla-field-imageupload .field-imageupload-preview {
-  max-width: calc(100% - 1rem);
-  max-height: 160px;
-  margin: 0 auto;
-  pointer-events: none;
+joomla-field-imageupload img {
+  max-width: 100%;
+  max-height: 100%;
 }
 
+joomla-field-imageupload[image-src] .field-media-preview-icon,
 joomla-field-imageupload .field-imageupload-preview:not([src]),
-joomla-field-imageupload .field-imageupload-name:empty,
 joomla-field-imageupload .field-imageupload-error:empty {
   display: none;
 }
 
-joomla-field-imageupload [data-action="clear"] {
-  z-index: 1;
-  display: none;
-  place-self: end;
+joomla-field-imageupload .field-imageupload-error {
+  display: block;
 }
 
-joomla-field-imageupload.file-selected [data-action="clear"] {
-  display: inline-block;
-}
-
-// The label covers the image only while the pointer or the focus is on the field
-joomla-field-imageupload[image-src] .field-imageupload-file label {
-  z-index: 1;
-  opacity: 0;
-}
-
-joomla-field-imageupload[image-src] .field-imageupload-file:hover label,
-joomla-field-imageupload[image-src] .field-imageupload-file:focus-within label {
-  opacity: 1;
-}
-
-// Only shows the image, no drop zone
-joomla-field-imageupload[disabled] .field-imageupload-file {
-  cursor: default;
-  border: 1px solid rgba(0, 0, 0, .15);
+// A file is dragged over the field
+joomla-field-imageupload.drag-over .field-media-preview {
+  outline: 2px dashed currentcolor;
+  outline-offset: -6px;
 }
 
 joomla-field-imageupload .field-imageupload-progress {
-  z-index: 2;
+  position: absolute;
+  inset: auto 0 0;
   display: none;
-  place-self: end center;
-  width: 100%;
+  height: .5rem;
+  border-radius: 0;
 }
 
 joomla-field-imageupload .field-imageupload-progress.in-progress {
-  display: block;
+  display: flex;
+}
+
+// The default transition is too slow, the bar would not reach 100%
+joomla-field-imageupload .field-imageupload-progress .progress-bar {
+  transition: width .1s ease;
 }
