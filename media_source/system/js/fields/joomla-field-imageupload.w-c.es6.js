@@ -43,6 +43,7 @@ class JoomlaFieldImageUpload extends HTMLElement {
     this.onChange = this.onChange.bind(this);
     this.onDrop = this.onDrop.bind(this);
     this.onDragOver = this.onDragOver.bind(this);
+    this.onDragLeave = this.onDragLeave.bind(this);
     this.onClick = this.onClick.bind(this);
   }
 
@@ -59,27 +60,26 @@ class JoomlaFieldImageUpload extends HTMLElement {
     this.input = this.querySelector('input[type=hidden]');
     this.fileInput = this.querySelector('input[type=file]');
     this.img = this.querySelector('.field-imageupload-preview');
-    this.nameElement = this.querySelector('.field-imageupload-name');
+    this.nameInput = this.querySelector('.field-imageupload-name');
     this.errorElement = this.querySelector('.field-imageupload-error');
     this.progress = this.querySelector('.field-imageupload-progress');
-
-    if (!this.input || !this.fileInput || !this.img) {
-      throw new Error('Misconfiguration...');
-    }
-
-    // Source of the image in the hidden input
-    this.currentImageSrc = this.getAttribute('image-src') || '';
 
     if (this.hasAttribute('disabled')) {
       return;
     }
 
-    // Show the clear button if an image is set
-    this.classList.toggle('file-selected', this.input.value !== '');
+    if (!this.input || !this.fileInput || !this.img || !this.nameInput) {
+      throw new Error('Misconfiguration...');
+    }
+
+    // Source and file name of the image in the hidden input
+    this.currentImageSrc = this.getAttribute('image-src') || '';
+    this.currentName = this.nameInput.value;
 
     this.addEventListener('change', this.onChange);
     this.addEventListener('drop', this.onDrop);
     this.addEventListener('dragover', this.onDragOver);
+    this.addEventListener('dragleave', this.onDragLeave);
     this.addEventListener('click', this.onClick);
   }
 
@@ -88,6 +88,7 @@ class JoomlaFieldImageUpload extends HTMLElement {
     this.removeEventListener('change', this.onChange);
     this.removeEventListener('drop', this.onDrop);
     this.removeEventListener('dragover', this.onDragOver);
+    this.removeEventListener('dragleave', this.onDragLeave);
     this.removeEventListener('click', this.onClick);
   }
 
@@ -105,9 +106,8 @@ class JoomlaFieldImageUpload extends HTMLElement {
         }
         break;
       case 'file-name':
-        if (this.nameElement) {
-          // textContent: the file name is user input
-          this.nameElement.textContent = newValue || '';
+        if (this.nameInput) {
+          this.nameInput.value = newValue || '';
         }
         break;
       case 'error':
@@ -135,15 +135,11 @@ class JoomlaFieldImageUpload extends HTMLElement {
   }
 
   onDrop(event) {
-    if (!event.target.closest('.field-imageupload-file')) {
-      return;
-    }
-
     // Prevent the browser from opening the file
     event.preventDefault();
 
+    this.classList.remove('drag-over');
     this.setAttribute('error', '');
-    this.setAttribute('file-name', '');
 
     const [file] = event.dataTransfer?.files || [];
 
@@ -153,14 +149,22 @@ class JoomlaFieldImageUpload extends HTMLElement {
   }
 
   onDragOver(event) {
-    if (event.target.closest('.field-imageupload-file')) {
-      // Prevent the browser from opening the file
-      event.preventDefault();
+    // Prevent the browser from opening the file
+    event.preventDefault();
+
+    this.classList.add('drag-over');
+  }
+
+  onDragLeave(event) {
+    if (!this.contains(event.relatedTarget)) {
+      this.classList.remove('drag-over');
     }
   }
 
   onClick(event) {
-    if (event.target.closest('[data-action="clear"]')) {
+    if (event.target.closest('[data-action="select"]')) {
+      this.fileInput.click();
+    } else if (event.target.closest('[data-action="clear"]')) {
       this.clear();
     }
   }
@@ -195,12 +199,29 @@ class JoomlaFieldImageUpload extends HTMLElement {
     this.emit({ error: message });
     this.revokeObjectUrl();
     this.setAttribute('error', message);
-    this.setAttribute('file-name', '');
 
     // Restore the image of the hidden input
+    this.setAttribute('file-name', this.currentName);
     this.setImageSrc(this.currentImageSrc);
-    this.classList.toggle('file-selected', this.input.value !== '');
     this.fileInput.value = '';
+  }
+
+  /**
+   * Show the progress of the upload
+   *
+   * @param  {Number|null}  value  The progress in percent, null hides the bar
+   */
+  setProgress(value) {
+    if (!this.progress) {
+      return;
+    }
+
+    const bar = this.progress.querySelector('.progress-bar');
+    const percent = Math.round(value || 0);
+
+    this.progress.classList.toggle('in-progress', value !== null);
+    bar.style.width = `${percent}%`;
+    bar.setAttribute('aria-valuenow', percent);
   }
 
   /**
@@ -243,30 +264,22 @@ class JoomlaFieldImageUpload extends HTMLElement {
     this.objectUrl = URL.createObjectURL(file);
     this.setAttribute('file-name', file.name);
     this.setImageSrc(this.objectUrl);
-    this.classList.add('file-selected');
 
     this.request(file)
       .then((data) => {
         // The path relative to the site root, e.g. images/contacts/temp/upload_xyz.jpg
         this.input.value = data.path;
         this.currentImageSrc = data.url || `${Joomla.getOptions('system.paths').rootFull}${data.path}`;
+        this.currentName = file.name;
         this.setImageSrc(this.currentImageSrc);
         this.revokeObjectUrl();
-        this.fileInput.removeAttribute('required');
         this.emit({ success: data });
       })
       .catch((error) => {
         this.showError(sprintf('JLIB_FORM_FIELD_IMAGEUPLOAD_ERROR_UPLOAD', error?.message || error));
       })
       .finally(() => {
-        if (!this.progress) {
-          return;
-        }
-
-        setTimeout(() => {
-          this.progress.classList.remove('in-progress');
-          this.progress.value = 0;
-        }, 500);
+        setTimeout(() => this.setProgress(null), 500);
       });
   }
 
@@ -289,10 +302,7 @@ class JoomlaFieldImageUpload extends HTMLElement {
     formData.append(csrfToken, '1');
     formData.append('image', file, file.name);
 
-    if (this.progress) {
-      this.progress.classList.add('in-progress');
-      this.progress.value = 0;
-    }
+    this.setProgress(0);
 
     return new Promise((resolve, reject) => {
       Joomla.request({
@@ -301,8 +311,8 @@ class JoomlaFieldImageUpload extends HTMLElement {
         data: formData,
         onBefore: (xhr) => {
           xhr.upload.onprogress = (event) => {
-            if (event.lengthComputable && this.progress) {
-              this.progress.value = (event.loaded / event.total) * 100;
+            if (event.lengthComputable) {
+              this.setProgress((event.loaded / event.total) * 100);
             }
           };
         },
@@ -344,10 +354,10 @@ class JoomlaFieldImageUpload extends HTMLElement {
     this.input.value = '';
     this.fileInput.value = '';
     this.currentImageSrc = '';
+    this.currentName = '';
     this.setImageSrc('');
     this.setAttribute('file-name', '');
     this.setAttribute('error', '');
-    this.classList.remove('file-selected');
   }
 }
 
