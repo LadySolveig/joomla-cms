@@ -98,11 +98,14 @@ class JoomlaFieldMedia extends HTMLElement {
     this.inputGroup = this.querySelector('.input-group');
     this.previewElement = this.querySelector('.field-media-preview');
 
-    if (!this.button || !this.inputElement || !this.buttonClearEl) {
+    // A disabled field has no buttons
+    if (!this.inputElement || (!this.inputElement.disabled && (!this.button || !this.buttonClearEl))) {
       throw new Error('Misconfiguaration...');
     }
 
-    this.button.addEventListener('click', this.show);
+    if (this.button) {
+      this.button.addEventListener('click', this.show);
+    }
 
     if (this.buttonClearEl) {
       this.buttonClearEl.addEventListener('click', this.clearValue);
@@ -309,13 +312,13 @@ class JoomlaFieldMedia extends HTMLElement {
       const { value } = this.inputElement;
       const { supportedExtensions } = this;
       if (!value) {
-        if (this.buttonClearEl.parentElement) {
+        if (this.buttonClearEl && this.buttonClearEl.parentElement) {
           this.buttonClearEl.remove();
         }
         this.previewElement.innerHTML = Joomla.sanitizeHtml('<span class="field-media-preview-icon"></span>');
       } else {
         let type;
-        if (!this.buttonClearEl.parentElement && this.inputGroup) {
+        if (this.buttonClearEl && !this.buttonClearEl.parentElement && this.inputGroup) {
           this.inputGroup.appendChild(this.buttonClearEl);
         }
         this.previewElement.innerHTML = '';
