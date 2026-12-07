@@ -19,7 +19,7 @@ describe('Test in frontend that the contact form', () => {
 
   beforeEach(() => {
     cy.db_createUser({ username: 'test' })
-      .then((id) => cy.db_createContact({ name: 'Test contact', alias: 'test-contact', created_by: id }))
+      .then((id) => cy.db_createContact({ name: 'Image upload test', alias: 'image-upload-test', created_by: id }))
       .then((created) => {
         contact = created;
       });
@@ -31,7 +31,7 @@ describe('Test in frontend that the contact form', () => {
   });
 
   it('can show the media field without the permission to upload contact images', () => {
-    setRules({ 'core.edit.own': { 2: 1 } });
+    setRules({ 'core.edit.own': { 2: 1 }, 'core.upload.image': null });
     openForm();
 
     cy.get('joomla-field-media').should('exist');
@@ -49,7 +49,7 @@ describe('Test in frontend that the contact form', () => {
     cy.get('.mb-2 > .btn-primary').click();
 
     cy.checkForSystemMessage('Item saved.');
-    getImage().should('match', /^images\/contacts\/test-contact-[a-f0-9]{8}\.jpg#joomlaImage:\/\/local-images\/contacts\/test-contact-[a-f0-9]{8}\.jpg\?width=\d+&height=\d+$/);
+    getImage().should('match', /^images\/contacts\/image-upload-test-[a-f0-9]{8}\.jpg#joomlaImage:\/\/local-images\/contacts\/image-upload-test-[a-f0-9]{8}\.jpg\?width=\d+&height=\d+$/);
   });
 
   it('can remove the image', () => {
@@ -88,7 +88,7 @@ describe('Test in frontend that the contact form', () => {
   });
 
   it('does not accept an upload without the permission to upload contact images', () => {
-    setRules({ 'core.edit.own': { 2: 1 } });
+    setRules({ 'core.edit.own': { 2: 1 }, 'core.upload.image': null });
     openForm();
 
     cy.get('#adminForm input[type="hidden"][value="1"]').last()
