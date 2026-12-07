@@ -253,9 +253,12 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
      */
     public function getImageUploadFolder(): ?string
     {
+        $uploader  = Factory::getContainer()->get(ImageUploader::class);
         $directory = trim((string) ComponentHelper::getParams('com_contact')->get('upload_directory', ''));
+        $folder    = $directory !== '' ? $uploader->getUploadFolder($directory) : null;
 
-        return Factory::getContainer()->get(ImageUploader::class)->getUploadFolder($directory !== '' ? $directory : self::IMAGE_UPLOAD_DIRECTORY);
+        // Not set, the image folder itself or a folder of another adapter: the default folder
+        return $folder ?? $uploader->getUploadFolder(self::IMAGE_UPLOAD_DIRECTORY);
     }
 
     /**
