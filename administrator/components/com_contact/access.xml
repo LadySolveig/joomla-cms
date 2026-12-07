@@ -11,6 +11,7 @@
 		<action name="core.edit.state" title="JACTION_EDITSTATE" />
 		<action name="core.edit.own" title="JACTION_EDITOWN" />
 		<action name="core.edit.value" title="JACTION_EDITVALUE" />
+		<action name="core.upload.image" title="COM_CONTACT_ACTION_UPLOAD_IMAGE" />
 	</section>
 	<section name="category">
 		<action name="core.create" title="JACTION_CREATE" />

@@ -10,12 +10,20 @@
 
 namespace Joomla\Component\Contact\Site\Model;
 
+use Joomla\CMS\Application\ApplicationHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
+use Joomla\CMS\Helper\ImageUploadHelper;
+use Joomla\CMS\Helper\MediaHelper;
 use Joomla\CMS\Helper\TagsHelper;
 use Joomla\CMS\Language\Associations;
 use Joomla\CMS\Language\Multilanguage;
+use Joomla\CMS\Language\Text;
+use Joomla\CMS\Router\Route;
 use Joomla\CMS\Table\Table;
+use Joomla\Database\ParameterType;
+use Joomla\Filesystem\File;
+use Joomla\Filesystem\Path;
 use Joomla\Registry\Registry;
 use Joomla\Utilities\ArrayHelper;
 
@@ -30,6 +38,22 @@ use Joomla\Utilities\ArrayHelper;
  */
 class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactModel
 {
+    /**
+     * The directory for uploaded contact images, inside the image path of the media manager.
+     *
+     * @var    string
+     * @since  __DEPLOY_VERSION__
+     */
+    public const IMAGE_UPLOAD_DIRECTORY = 'contacts';
+
+    /**
+     * The context of the image uploads, it separates them from the uploads of other forms.
+     *
+     * @var    string
+     * @since  __DEPLOY_VERSION__
+     */
+    public const IMAGE_UPLOAD_CONTEXT = 'com_contact.contact.image';
+
     /**
      * Model typeAlias string. Used for version history.
      *
@@ -161,7 +185,124 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
             $data['associations'] = $associations;
         }
 
-        return parent::save($data);
+        $helper   = new ImageUploadHelper();
+        $folder   = $helper->getUploadFolder(self::IMAGE_UPLOAD_DIRECTORY);
+        $previous = null;
+
+        // Without access to the media manager the image stays, is removed or is the upload of this session
+        if ($folder !== null && \array_key_exists('image', $data) && $this->useImageUpload()) {
+            $table = $this->getTable();
+            $table->load((int) ($data['id'] ?? 0));
+
+            $stored = (string) $table->image;
+            $image  = (string) $data['image'];
+
+            if ($image !== '' && $image !== $stored) {
+                $name  = ApplicationHelper::stringURLSafe((string) ($data['alias'] ?? '') ?: (string) ($data['name'] ?? '')) ?: 'contact';
+                $moved = $helper->getTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT) === null ? null
+                    : $helper->moveTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT, $name . '-' . bin2hex(random_bytes(4)));
+
+                if ($moved === null) {
+                    Factory::getApplication()->enqueueMessage(Text::_('COM_CONTACT_ERROR_CONTACT_IMAGE_NOT_SAVED'), 'error');
+                }
+
+                $image = $moved ?? $stored;
+            }
+
+            $data['image'] = $image;
+            $previous      = $image !== $stored ? $stored : null;
+        }
+
+        if (!parent::save($data)) {
+            return false;
+        }
+
+        // Only after a successful save, the stored image must not point to a deleted file
+        if ($previous) {
+            $this->deleteUploadedImage($previous, $folder, (int) $this->getState($this->getName() . '.id'));
+        }
+
+        return true;
+    }
+
+    /**
+     * Removes the temporary image uploads of the current session.
+     *
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function removeUploadedImages(): void
+    {
+        $helper = new ImageUploadHelper();
+        $folder = $helper->getUploadFolder(self::IMAGE_UPLOAD_DIRECTORY);
+
+        if ($folder !== null) {
+            $helper->removeTempImages($folder, self::IMAGE_UPLOAD_CONTEXT);
+            $helper->resetUploadId(self::IMAGE_UPLOAD_CONTEXT);
+        }
+    }
+
+    /**
+     * Checks if the user uploads the image with the upload field instead of selecting it in the media manager.
+     *
+     * @return  boolean  True without access to the media manager and with the permission to upload contact images.
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    protected function useImageUpload(): bool
+    {
+        $user = $this->getCurrentUser();
+
+        return !$user->guest
+            && !$user->authorise('core.manage', 'com_media')
+            && !$user->authorise('core.create', 'com_media')
+            && $user->authorise('core.upload.image', 'com_contact');
+    }
+
+    /**
+     * Deletes a replaced image, if it lies in the upload folder and no other contact uses it.
+     *
+     * @param   string   $image   The value of the replaced image.
+     * @param   string   $folder  The upload folder.
+     * @param   integer  $pk      The ID of the saved contact.
+     *
+     * @return  void
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    protected function deleteUploadedImage(string $image, string $folder, int $pk): void
+    {
+        $path = MediaHelper::getCleanMediaFieldValue($image);
+
+        // Directly in the upload folder only
+        if (!str_starts_with($path, $folder . '/') || str_contains(substr($path, \strlen($folder) + 1), '/') || str_contains($path, '..')) {
+            return;
+        }
+
+        $db    = $this->getDatabase();
+        $like  = $db->escape($path, true) . '%';
+        $query = $db->createQuery()
+            ->select('COUNT(*)')
+            ->from($db->quoteName('#__contact_details'))
+            ->where($db->quoteName('id') . ' != :id')
+            ->where($db->quoteName('image') . ' LIKE :image')
+            ->bind(':id', $pk, ParameterType::INTEGER)
+            ->bind(':image', $like);
+
+        try {
+            if ((int) $db->setQuery($query)->loadResult() > 0) {
+                return;
+            }
+
+            $file = Path::check(JPATH_ROOT . '/' . $path, JPATH_ROOT);
+
+            if (is_file($file) && !is_link($file)) {
+                File::delete($file);
+            }
+        } catch (\Exception) {
+            // The new image is stored, a leftover file is not an error
+        }
     }
 
     /**
@@ -212,6 +353,15 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
         if (!Multilanguage::isEnabled()) {
             $form->setFieldAttribute('language', 'type', 'hidden');
             $form->setFieldAttribute('language', 'default', '*');
+        }
+
+        if ($form->getField('image') && $this->useImageUpload()) {
+            $form->setFieldAttribute('image', 'type', 'imageupload');
+            $form->setFieldAttribute(
+                'image',
+                'uploadurl',
+                Route::_('index.php?option=com_contact&task=contact.upload&format=json&id=' . (int) $this->getState('contact.id'), false)
+            );
         }
 
         parent::preprocessForm($form, $data, $group);
