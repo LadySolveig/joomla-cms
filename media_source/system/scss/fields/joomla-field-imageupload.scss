@@ -1,0 +1,42 @@
+// The preview, the input group and the buttons are styled with the media field
+joomla-field-imageupload {
+  display: block;
+}
+
+// Holds the progress bar
+joomla-field-imageupload .field-media-preview {
+  position: relative;
+}
+
+joomla-field-imageupload[image-src] .field-media-preview-icon,
+joomla-field-imageupload .field-imageupload-preview:not([src]),
+joomla-field-imageupload .field-imageupload-error:empty {
+  display: none;
+}
+
+joomla-field-imageupload .field-imageupload-error {
+  display: block;
+}
+
+// A file is dragged over the field
+joomla-field-imageupload.drag-over .field-media-preview {
+  outline: 2px dashed currentcolor;
+  outline-offset: -6px;
+}
+
+joomla-field-imageupload .field-imageupload-progress {
+  position: absolute;
+  inset: auto 0 0;
+  display: none;
+  height: .5rem;
+  border-radius: 0;
+}
+
+joomla-field-imageupload .field-imageupload-progress.in-progress {
+  display: flex;
+}
+
+// The default transition is too slow, the bar would not reach 100%
+joomla-field-imageupload .field-imageupload-progress .progress-bar {
+  transition: width .1s ease;
+}
