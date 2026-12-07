@@ -11,6 +11,7 @@
 namespace Joomla\Component\Contact\Site\Model;
 
 use Joomla\CMS\Application\ApplicationHelper;
+use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\Factory;
 use Joomla\CMS\Form\Form;
 use Joomla\CMS\Helper\ImageUploadHelper;
@@ -39,7 +40,7 @@ use Joomla\Utilities\ArrayHelper;
 class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactModel
 {
     /**
-     * The directory for uploaded contact images, inside the image path of the media manager.
+     * The default directory for uploaded contact images, inside the image path of the media manager.
      *
      * @var    string
      * @since  __DEPLOY_VERSION__
@@ -186,7 +187,7 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
         }
 
         $helper   = new ImageUploadHelper();
-        $folder   = $helper->getUploadFolder(self::IMAGE_UPLOAD_DIRECTORY);
+        $folder   = $this->getImageUploadFolder();
         $previous = null;
 
         // Without access to the media manager the image stays, is removed or is the upload of this session
@@ -206,7 +207,7 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
                     Factory::getApplication()->enqueueMessage(Text::_('COM_CONTACT_ERROR_CONTACT_IMAGE_NOT_SAVED'), 'error');
                 }
 
-                $image = $moved ?? $stored;
+                $image = $moved === null ? $stored : $helper->getMediaFieldValue($moved);
             }
 
             $data['image'] = $image;
@@ -235,12 +236,26 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
     public function removeUploadedImages(): void
     {
         $helper = new ImageUploadHelper();
-        $folder = $helper->getUploadFolder(self::IMAGE_UPLOAD_DIRECTORY);
+        $folder = $this->getImageUploadFolder();
 
         if ($folder !== null) {
             $helper->removeTempImages($folder, self::IMAGE_UPLOAD_CONTEXT);
             $helper->resetUploadId(self::IMAGE_UPLOAD_CONTEXT);
         }
+    }
+
+    /**
+     * Gets the folder for uploaded contact images from the options of the component.
+     *
+     * @return  string|null  The folder relative to the site root, e.g. images/contacts, null if invalid.
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getImageUploadFolder(): ?string
+    {
+        $directory = trim((string) ComponentHelper::getParams('com_contact')->get('upload_directory', ''));
+
+        return (new ImageUploadHelper())->getUploadFolder($directory !== '' ? $directory : self::IMAGE_UPLOAD_DIRECTORY);
     }
 
     /**
@@ -362,6 +377,13 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
                 'uploadurl',
                 Route::_('index.php?option=com_contact&task=contact.upload&format=json&id=' . (int) $this->getState('contact.id'), false)
             );
+
+            // In MB, the field and the upload take the lower of this and the limits of the media manager and PHP
+            $maxSize = (int) round((float) ComponentHelper::getParams('com_contact')->get('upload_maxsize', 0) * 1024 * 1024);
+
+            if ($maxSize > 0) {
+                $form->setFieldAttribute('image', 'maxsize', (string) $maxSize);
+            }
         }
 
         parent::preprocessForm($form, $data, $group);

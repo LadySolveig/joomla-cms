@@ -49,7 +49,7 @@ describe('Test in frontend that the contact form', () => {
     cy.get('.mb-2 > .btn-primary').click();
 
     cy.checkForSystemMessage('Item saved.');
-    getImage().should('match', /^images\/contacts\/test-contact-[a-f0-9]{8}\.jpg$/);
+    getImage().should('match', /^images\/contacts\/test-contact-[a-f0-9]{8}\.jpg#joomlaImage:\/\/local-images\/contacts\/test-contact-[a-f0-9]{8}\.jpg\?width=\d+&height=\d+$/);
   });
 
   it('can remove the image', () => {

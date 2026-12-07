@@ -360,6 +360,28 @@ class ImageUploadHelper
     }
 
     /**
+     * Get the value for an image as the media field stores it, with its media path, width and height.
+     *
+     * @param   string  $path  The path relative to the site root, inside the image path of the media manager.
+     *
+     * @return  string  E.g. images/contacts/jane.jpg#joomlaImage://local-images/contacts/jane.jpg?width=300&height=200
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    public function getMediaFieldValue(string $path): string
+    {
+        $root = trim(ComponentHelper::getParams('com_media')->get('image_path', 'images'), '/');
+
+        if (!str_starts_with($path, $root . '/')) {
+            return $path;
+        }
+
+        [$width, $height] = @getimagesize(JPATH_ROOT . '/' . $path) ?: [0, 0];
+
+        return $path . '#joomlaImage://local-' . $root . substr($path, \strlen($root)) . '?width=' . (int) $width . '&height=' . (int) $height;
+    }
+
+    /**
      * Remove the temporary files of the current session.
      *
      * The names are built from the upload ID and the image extensions, the folder is not searched.
