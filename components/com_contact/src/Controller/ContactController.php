@@ -12,7 +12,8 @@ namespace Joomla\Component\Contact\Site\Controller;
 
 use Joomla\CMS\Event\Contact\SubmitContactEvent;
 use Joomla\CMS\Event\Contact\ValidateContactEvent;
-use Joomla\CMS\Helper\ImageUploadHelper;
+use Joomla\CMS\Factory;
+use Joomla\CMS\Image\ImageUploader;
 use Joomla\CMS\Language\LanguageFactoryAwareInterface;
 use Joomla\CMS\Language\LanguageFactoryAwareTrait;
 use Joomla\CMS\Language\Text;
@@ -453,18 +454,18 @@ class ContactController extends FormController implements UserFactoryAwareInterf
                 throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
             }
 
-            $helper = new ImageUploadHelper();
-            $folder = $model->getImageUploadFolder();
+            $uploader = Factory::getContainer()->get(ImageUploader::class);
+            $folder   = $model->getImageUploadFolder();
 
             if ($folder === null) {
                 throw new \RuntimeException(Text::_('JLIB_MEDIA_ERROR_UPLOAD_INPUT'), 400);
             }
 
-            $data = $helper->storeTempImage(
+            $data = $uploader->storeTempImage(
                 (array) $this->input->files->get('image', [], 'raw'),
                 $folder,
                 $model::IMAGE_UPLOAD_CONTEXT,
-                $helper->getMaxUploadSize((int) $form->getFieldAttribute('image', 'maxsize', 0))
+                $uploader->getMaxUploadSize((int) $form->getFieldAttribute('image', 'maxsize', 0))
             );
 
             $this->sendJsonResponse($data);
