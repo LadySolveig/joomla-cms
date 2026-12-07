@@ -35,7 +35,7 @@ $name    = htmlspecialchars($contact->name, ENT_QUOTES, 'UTF-8');
     <?php echo $name; ?>
 <?php endif; ?>
 <?php if ($contact->params->get('isUnpublished')) : ?>
-    <span class="badge bg-warning">
+    <span class="badge bg-warning text-light">
         <?php echo Text::_('JUNPUBLISHED'); ?>
     </span>
 <?php endif; ?>
