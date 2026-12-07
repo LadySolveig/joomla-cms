@@ -334,6 +334,11 @@
       ]
     },
     {
+      "name": "webcomponent.field-imageupload",
+      "type": "style",
+      "uri": "system/fields/joomla-field-imageupload.min.css"
+    },
+    {
       "name": "webcomponent.field-media",
       "type": "style",
       "uri": "system/fields/joomla-field-media.min.css"
@@ -366,6 +371,17 @@
       "dependencies": [
         "webcomponent.media-select-legacy",
         "joomla.dialog"
+      ]
+    },
+    {
+      "name": "webcomponent.field-imageupload",
+      "type": "script",
+      "uri": "system/fields/joomla-field-imageupload.min.js",
+      "attributes": {
+        "type": "module"
+      },
+      "dependencies": [
+        "core"
       ]
     },
     {
