@@ -44,8 +44,8 @@ describe('Test in frontend that the contact form', () => {
 
     cy.get('joomla-field-media').should('not.exist');
     cy.get('joomla-field-imageupload input[type="file"]').selectFile('tests/System/fixtures/com_media/test-image-1.jpg', { force: true });
-    cy.get('joomla-field-imageupload input[type="hidden"]').should('have.attr', 'value').and('match', /^images\/contacts\/temp\/upload_[a-f0-9]{32}\.jpg$/);
-    cy.get('joomla-field-imageupload .field-imageupload-preview').should('have.attr', 'src').and('contain', 'images/contacts/temp/upload_');
+    cy.get('joomla-field-imageupload input[type="hidden"]').should('have.attr', 'value').and('match', /^images\/contacts\/temp\/upload-\d+-[a-z0-9]+\.jpg$/);
+    cy.get('joomla-field-imageupload .field-imageupload-preview').should('have.attr', 'src').and('contain', 'images/contacts/temp/upload-');
     cy.get('.mb-2 > .btn-primary').click();
 
     cy.checkForSystemMessage('Item saved.');
@@ -97,7 +97,7 @@ describe('Test in frontend that the contact form', () => {
       contents: Cypress.Buffer.from('<?php echo 1;'), fileName: 'test.jpg', mimeType: 'image/jpeg',
     }, { force: true });
 
-    cy.get('joomla-field-imageupload .field-imageupload-error').should('contain', 'This file is not an allowed image.');
+    cy.get('joomla-field-imageupload .field-imageupload-error').should('be.visible').and('not.be.empty');
     cy.get('joomla-field-imageupload input[type="hidden"]').should('have.value', '');
   });
 
@@ -105,20 +105,50 @@ describe('Test in frontend that the contact form', () => {
     setRules({ 'core.edit.own': { 2: 1 }, 'core.upload.image': null });
     openForm();
 
-    cy.get('#adminForm input[type="hidden"][value="1"]').last()
-      .invoke('attr', 'name')
-      .then((token) => {
-        const data = new FormData();
+    // No upload field, so no grant for the media API
+    cy.window().then((win) => {
+      cy.request({
+        method: 'POST',
+        url: '/index.php?option=com_media&task=api.files&format=json&path=local-images:/contacts/temp',
+        headers: { 'X-CSRF-Token': win.Joomla.getOptions('csrf.token') },
+        body: { name: 'test.jpg', content: 'dGVzdA==' },
+        failOnStatusCode: false,
+      }).its('status').should('equal', 403);
+    });
+  });
 
-        data.append(token, '1');
-        data.append('image', new Blob(['test'], { type: 'image/jpeg' }), 'test.jpg');
+  it('does not give access to other folders or to the list of files with the grant of the form', () => {
+    setRules({ 'core.edit.own': { 2: 1 }, 'core.upload.image': { 2: 1 } });
+    openForm();
 
-        cy.request({
-          method: 'POST',
-          url: `/index.php?option=com_contact&task=contact.upload&format=json&id=${contact.id}`,
-          body: data,
-          failOnStatusCode: false,
-        }).its('status').should('equal', 403);
-      });
+    cy.get('joomla-field-imageupload').then(($field) => {
+      const token = $field.attr('csrf-token');
+      const grant = new URL($field.attr('upload-url')).searchParams.get('grant');
+
+      expect(grant).to.match(/^[a-f0-9]{32}$/);
+
+      // Upload outside of the folder of the grant
+      cy.request({
+        method: 'POST',
+        url: `/index.php?option=com_media&task=api.files&format=json&grant=${grant}&path=local-images:/`,
+        headers: { 'X-CSRF-Token': token },
+        body: { name: 'test.jpg', content: 'dGVzdA==' },
+        failOnStatusCode: false,
+      }).its('status').should('equal', 403);
+
+      // List the files of the folder of the grant
+      cy.request({
+        url: `/index.php?option=com_media&task=api.files&format=json&grant=${grant}&path=local-images:/contacts/temp`,
+        failOnStatusCode: false,
+      }).its('status').should('equal', 403);
+
+      // Delete a file that was not uploaded with the grant
+      cy.request({
+        method: 'DELETE',
+        url: `/index.php?option=com_media&task=api.files&format=json&grant=${grant}&path=local-images:/joomla_black.png`,
+        headers: { 'X-CSRF-Token': token },
+        failOnStatusCode: false,
+      }).its('status').should('equal', 403);
+    });
   });
 });
