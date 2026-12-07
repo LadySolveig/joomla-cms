@@ -13,6 +13,7 @@ namespace Joomla\Component\Media\Administrator\Controller;
 use Joomla\CMS\Component\ComponentHelper;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Media\MediaGrants;
 use Joomla\CMS\MVC\Controller\BaseController;
 use Joomla\CMS\MVC\Model\BaseModel;
 use Joomla\CMS\Response\JsonResponse;
@@ -129,6 +130,16 @@ class ApiController extends BaseController
         $options['recursive'] = $this->input->getBool('recursive', true);
         $options['content']   = $this->input->getBool('content', false);
 
+        // A request that only got here with a grant may read the files created with it, nothing else
+        if (
+            $this->getGrantId() !== ''
+            && !$this->app->getIdentity()->authorise('core.manage', 'com_media')
+            && !$this->app->getIdentity()->authorise('core.create', 'com_media')
+            && !$this->getGrants()->allowsFile($this->getGrantId(), 'read', (string) $this->getAdapter(), (string) $this->getPath())
+        ) {
+            throw new \Exception(Text::_('JERROR_ALERTNOAUTHOR'), 403);
+        }
+
         return $this->getModel()->getFiles($this->getAdapter(), $this->getPath(), $options);
     }
 
@@ -151,11 +162,18 @@ class ApiController extends BaseController
      */
     public function deleteFiles()
     {
-        if (!$this->app->getIdentity()->authorise('core.delete', 'com_media')) {
+        // Without the permission of the media manager only files created with a grant can be deleted
+        $byGrant = !$this->app->getIdentity()->authorise('core.delete', 'com_media');
+
+        if ($byGrant && !$this->getGrants()->allowsFile($this->getGrantId(), 'delete', (string) $this->getAdapter(), (string) $this->getPath())) {
             throw new \Exception(Text::_('JLIB_APPLICATION_ERROR_DELETE_NOT_PERMITTED'), 403);
         }
 
         $this->getModel()->delete($this->getAdapter(), $this->getPath());
+
+        if ($byGrant) {
+            $this->getGrants()->removeFile($this->getGrantId(), (string) $this->getPath());
+        }
 
         return null;
     }
@@ -186,10 +204,6 @@ class ApiController extends BaseController
      */
     public function postFiles()
     {
-        if (!$this->app->getIdentity()->authorise('core.create', 'com_media')) {
-            throw new \Exception(Text::_('JLIB_APPLICATION_ERROR_CREATE_RECORD_NOT_PERMITTED'), 403);
-        }
-
         $adapter      = $this->getAdapter();
         $path         = $this->getPath();
         $content      = $this->input->json;
@@ -197,8 +211,21 @@ class ApiController extends BaseController
         $mediaContent = base64_decode($content->get('content', '', 'raw'));
         $override     = $content->get('override', false);
 
+        // Without the permission of the media manager a grant allows files, in its folder and within its limits
+        $byGrant = !$this->app->getIdentity()->authorise('core.create', 'com_media');
+
+        if (
+            $byGrant
+            && (!$mediaContent || !$this->getGrants()->allowsCreate($this->getGrantId(), (string) $adapter, (string) $path, (string) $name, \strlen($mediaContent)))
+        ) {
+            throw new \Exception(Text::_('JLIB_APPLICATION_ERROR_CREATE_RECORD_NOT_PERMITTED'), 403);
+        }
+
         // Overriding an existing file or folder is an edit and therefore requires the edit permission
-        if ($override && !$this->app->getIdentity()->authorise('core.edit', 'com_media')) {
+        if (
+            $override && !$this->app->getIdentity()->authorise('core.edit', 'com_media')
+            && !$this->getGrants()->allowsFile($this->getGrantId(), 'edit', (string) $adapter, $path . '/' . $name)
+        ) {
             throw new \Exception(Text::_('JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED'), 403);
         }
 
@@ -207,6 +234,10 @@ class ApiController extends BaseController
 
             // A file needs to be created
             $name = $this->getModel()->createFile($adapter, $name, $path, $mediaContent, $override);
+
+            if ($byGrant) {
+                $this->getGrants()->addFile($this->getGrantId(), $path . '/' . $name);
+            }
         } else {
             // A folder needs to be created
             $name = $this->getModel()->createFolder($adapter, $name, $path, $override);
@@ -261,10 +292,6 @@ class ApiController extends BaseController
      */
     public function putFiles()
     {
-        if (!$this->app->getIdentity()->authorise('core.edit', 'com_media')) {
-            throw new \Exception(Text::_('JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED'), 403);
-        }
-
         $adapter = $this->getAdapter();
         $path    = $this->getPath();
 
@@ -273,6 +300,14 @@ class ApiController extends BaseController
         $mediaContent = base64_decode($content->get('content', '', 'raw'));
         $newPath      = $content->getString('newPath', null);
         $move         = $content->get('move', true);
+
+        // Without the permission of the media manager a grant allows to replace the content of its files, not to move or copy them
+        if (
+            !$this->app->getIdentity()->authorise('core.edit', 'com_media')
+            && ($newPath != null || !$this->getGrants()->allowsFile($this->getGrantId(), 'edit', (string) $adapter, (string) $path))
+        ) {
+            throw new \Exception(Text::_('JLIB_APPLICATION_ERROR_EDIT_NOT_PERMITTED'), 403);
+        }
 
         // A copy creates a new file or folder, check this before anything is changed
         if ($newPath != null && !$move && !$this->app->getIdentity()->authorise('core.create', 'com_media')) {
@@ -365,6 +400,30 @@ class ApiController extends BaseController
             $output = HTMLHelper::_('link', Route::_($link), Text::_('JOPTIONS'));
             throw new \Exception(Text::sprintf('COM_MEDIA_ERROR_WARNFILETOOLARGE', $output), 403);
         }
+    }
+
+    /**
+     * Get the grants of the current user.
+     *
+     * @return  MediaGrants
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function getGrants(): MediaGrants
+    {
+        return new MediaGrants($this->app->getSession(), (int) $this->app->getIdentity()->id);
+    }
+
+    /**
+     * Get the id of the grant sent with the request.
+     *
+     * @return  string
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    private function getGrantId(): string
+    {
+        return $this->input->getCmd('grant', '');
     }
 
     /**

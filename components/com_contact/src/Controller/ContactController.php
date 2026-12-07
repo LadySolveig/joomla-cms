@@ -404,6 +404,8 @@ class ContactController extends FormController implements UserFactoryAwareInterf
      */
     public function cancel($key = null)
     {
+        $this->getModel()->removeUploadedImages();
+
         $result = parent::cancel($key);
 
         $this->setRedirect(Route::_($this->getReturnPage(), false));
