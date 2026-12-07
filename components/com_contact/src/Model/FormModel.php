@@ -20,8 +20,9 @@ use Joomla\CMS\Image\ImageUploader;
 use Joomla\CMS\Language\Associations;
 use Joomla\CMS\Language\Multilanguage;
 use Joomla\CMS\Language\Text;
-use Joomla\CMS\Router\Route;
+use Joomla\CMS\Media\MediaGrants;
 use Joomla\CMS\Table\Table;
+use Joomla\CMS\Uri\Uri;
 use Joomla\Database\ParameterType;
 use Joomla\Filesystem\File;
 use Joomla\Filesystem\Path;
@@ -200,8 +201,7 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
 
             if ($image !== '' && $image !== $stored) {
                 $name  = ApplicationHelper::stringURLSafe((string) ($data['alias'] ?? '') ?: (string) ($data['name'] ?? '')) ?: 'contact';
-                $moved = $uploader->getTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT) === null ? null
-                    : $uploader->moveTempImage($image, $folder, self::IMAGE_UPLOAD_CONTEXT, $name . '-' . bin2hex(random_bytes(4)));
+                $moved = $this->moveUploadedImage($image, $folder, $name . '-' . bin2hex(random_bytes(4)));
 
                 if ($moved === null) {
                     Factory::getApplication()->enqueueMessage(Text::_('COM_CONTACT_ERROR_CONTACT_IMAGE_NOT_SAVED'), 'error');
@@ -223,11 +223,79 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
             $this->deleteUploadedImage($previous, $folder, (int) $this->getState($this->getName() . '.id'));
         }
 
+        // Uploads of this session that were not used
+        $this->removeUploadedImages();
+
         return true;
     }
 
     /**
-     * Removes the temporary image uploads of the current session.
+     * Moves an image that was uploaded with the grant of this form from the temporary folder to the upload folder.
+     *
+     * @param   string  $value   The path of the uploaded image relative to the site root.
+     * @param   string  $folder  The upload folder relative to the site root.
+     * @param   string  $name    The new file name without extension.
+     *
+     * @return  string|null  The new path relative to the site root, null if the image was not uploaded with the grant.
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    protected function moveUploadedImage(string $value, string $folder, string $name): ?string
+    {
+        $uploader  = Factory::getContainer()->get(ImageUploader::class);
+        $grants    = $this->getMediaGrants();
+        $grantId   = $grants->getIdByContext(self::IMAGE_UPLOAD_CONTEXT);
+        $adapter   = $uploader->getAdapter();
+        $source    = $uploader->getAdapterPath($value);
+        $name      = File::makeSafe($name);
+        $extension = strtolower(pathinfo($value, PATHINFO_EXTENSION));
+
+        // Only a file the media API stored for this grant, and only a real image
+        if (
+            $name === '' || !$grants->allowsFile($grantId, 'read', $adapter, $source)
+            || !\in_array($extension, $uploader->getImageExtensions(), true)
+            || !@getimagesize(JPATH_ROOT . '/' . $value)
+        ) {
+            return null;
+        }
+
+        try {
+            $this->getMediaModel()->move($adapter, $source, $uploader->getAdapterPath($folder) . '/' . $name . '.' . $extension, false);
+        } catch (\Exception) {
+            return null;
+        }
+
+        $grants->removeFile($grantId, $source);
+
+        return $folder . '/' . $name . '.' . $extension;
+    }
+
+    /**
+     * Gets the grants of the current user for the media API.
+     *
+     * @return  MediaGrants
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    protected function getMediaGrants(): MediaGrants
+    {
+        return new MediaGrants(Factory::getApplication()->getSession(), (int) $this->getCurrentUser()->id);
+    }
+
+    /**
+     * Gets the model of the media API.
+     *
+     * @return  \Joomla\Component\Media\Administrator\Model\ApiModel
+     *
+     * @since   __DEPLOY_VERSION__
+     */
+    protected function getMediaModel()
+    {
+        return Factory::getApplication()->bootComponent('com_media')->getMVCFactory()->createModel('Api', 'Administrator', ['ignore_request' => true]);
+    }
+
+    /**
+     * Removes the temporary image uploads of the current session and revokes the grant they were uploaded with.
      *
      * @return  void
      *
@@ -235,13 +303,23 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
      */
     public function removeUploadedImages(): void
     {
-        $uploader = Factory::getContainer()->get(ImageUploader::class);
-        $folder   = $this->getImageUploadFolder();
+        $grants  = $this->getMediaGrants();
+        $grantId = $grants->getIdByContext(self::IMAGE_UPLOAD_CONTEXT);
+        $grant   = $grants->get($grantId);
 
-        if ($folder !== null) {
-            $uploader->removeTempImages($folder, self::IMAGE_UPLOAD_CONTEXT);
-            $uploader->resetUploadId(self::IMAGE_UPLOAD_CONTEXT);
+        if ($grant === null) {
+            return;
         }
+
+        foreach ($grant['files'] as $path) {
+            try {
+                $this->getMediaModel()->delete($grant['adapter'], $path);
+            } catch (\Exception) {
+                // Best effort, a leftover file in the temporary folder is not an error
+            }
+        }
+
+        $grants->revoke($grantId);
     }
 
     /**
@@ -380,17 +458,34 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
 
         if ($form->getField('image') && $this->useImageUpload()) {
             $form->setFieldAttribute('image', 'type', 'imageupload');
-            $form->setFieldAttribute(
-                'image',
-                'uploadurl',
-                Route::_('index.php?option=com_contact&task=contact.upload&format=json&id=' . (int) $this->getState('contact.id'), false)
-            );
 
             // In MB, the field and the upload take the lower of this and the limits of the media manager and PHP
             $maxSize = (int) round((float) ComponentHelper::getParams('com_contact')->get('upload_maxsize', 0) * 1024 * 1024);
 
             if ($maxSize > 0) {
                 $form->setFieldAttribute('image', 'maxsize', (string) $maxSize);
+            }
+
+            $uploader = Factory::getContainer()->get(ImageUploader::class);
+            $folder   = $this->getImageUploadFolder();
+            $locked   = $form->getFieldAttribute('image', 'disabled', 'false') === 'true' || $form->getFieldAttribute('image', 'readonly', 'false') === 'true';
+
+            // The field uploads through the media API: a grant for the temporary folder, images only, no access to other files
+            if ($folder !== null && !$locked) {
+                $adapter = $uploader->getAdapter();
+                $path    = $uploader->getAdapterPath($folder) . '/' . ImageUploader::TEMP_FOLDER;
+                $grantId = $this->getMediaGrants()->issue(
+                    self::IMAGE_UPLOAD_CONTEXT,
+                    $adapter,
+                    $path,
+                    ['actions' => ['create', 'delete'], 'extensions' => $uploader->getImageExtensions(), 'maxsize' => $uploader->getMaxUploadSize($maxSize)]
+                );
+
+                $form->setFieldAttribute(
+                    'image',
+                    'uploadurl',
+                    Uri::base() . 'index.php?option=com_media&task=api.files&format=json&url=1&grant=' . $grantId . '&path=' . rawurlencode($adapter . ':' . $path)
+                );
             }
         }
 

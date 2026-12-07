@@ -267,7 +267,7 @@ class JoomlaFieldImageUpload extends HTMLElement {
 
     this.request(file)
       .then((data) => {
-        // The path relative to the site root, e.g. images/contacts/temp/upload_xyz.jpg
+        // The path relative to the site root, e.g. images/contacts/temp/upload-xyz.jpg
         this.input.value = data.path;
         this.currentImageSrc = data.url || `${Joomla.getOptions('system.paths').rootFull}${data.path}`;
         this.currentName = file.name;
@@ -284,7 +284,24 @@ class JoomlaFieldImageUpload extends HTMLElement {
   }
 
   /**
-   * Send the file to the upload URL
+   * Read the file as base64 for the media API
+   *
+   * @param  {File}  file  The file
+   *
+   * @return {Promise<string>}
+   */
+  static readFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+
+      reader.onload = () => resolve(String(reader.result).split(',').pop());
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  /**
+   * Send the file to the media API, the upload URL carries the folder and the grant
    *
    * @param  {File}  file  The file
    *
@@ -298,17 +315,18 @@ class JoomlaFieldImageUpload extends HTMLElement {
       return Promise.reject(new TypeError('Upload is not configured'));
     }
 
-    const formData = new FormData();
-    formData.append(csrfToken, '1');
-    formData.append('image', file, file.name);
-
     this.setProgress(0);
 
-    return new Promise((resolve, reject) => {
+    // A new name for each upload, the file gets its final name when the form is saved
+    const extension = file.name.split('.').pop().toLowerCase();
+    const name = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
+
+    return JoomlaFieldImageUpload.readFile(file).then((content) => new Promise((resolve, reject) => {
       Joomla.request({
         url: uploadUrl,
         method: 'POST',
-        data: formData,
+        data: JSON.stringify({ name, content }),
+        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
         onBefore: (xhr) => {
           xhr.upload.onprogress = (event) => {
             if (event.lengthComputable) {
@@ -321,14 +339,21 @@ class JoomlaFieldImageUpload extends HTMLElement {
         onSuccess: (response) => {
           try {
             const json = JSON.parse(response);
-            const data = json.data || json;
+            const data = json.data || {};
+            const { rootFull } = Joomla.getOptions('system.paths');
 
-            if (!data || !data.path) {
+            if (!data.url || !data.url.startsWith(rootFull)) {
               reject(new Error(json.message || 'Invalid response'));
               return;
             }
 
-            resolve(data);
+            // The path relative to the site root, as the form stores it
+            resolve({
+              path: data.url.slice(rootFull.length).split('?')[0],
+              url: data.url,
+              width: data.width,
+              height: data.height,
+            });
           } catch (error) {
             reject(error);
           }
@@ -345,7 +370,7 @@ class JoomlaFieldImageUpload extends HTMLElement {
           reject(new Error(message));
         },
       });
-    });
+    }));
   }
 
   /**

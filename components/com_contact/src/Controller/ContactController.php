@@ -12,8 +12,6 @@ namespace Joomla\Component\Contact\Site\Controller;
 
 use Joomla\CMS\Event\Contact\SubmitContactEvent;
 use Joomla\CMS\Event\Contact\ValidateContactEvent;
-use Joomla\CMS\Factory;
-use Joomla\CMS\Image\ImageUploader;
 use Joomla\CMS\Language\LanguageFactoryAwareInterface;
 use Joomla\CMS\Language\LanguageFactoryAwareTrait;
 use Joomla\CMS\Language\Text;
@@ -24,7 +22,6 @@ use Joomla\CMS\Mail\MailerFactoryAwareTrait;
 use Joomla\CMS\Mail\MailTemplate;
 use Joomla\CMS\MVC\Controller\FormController;
 use Joomla\CMS\Plugin\PluginHelper;
-use Joomla\CMS\Response\JsonResponse;
 use Joomla\CMS\Router\Route;
 use Joomla\CMS\String\PunycodeHelper;
 use Joomla\CMS\Uri\Uri;
@@ -414,85 +411,6 @@ class ContactController extends FormController implements UserFactoryAwareInterf
         $this->setRedirect(Route::_($this->getReturnPage(), false));
 
         return $result;
-    }
-
-    /**
-     * Stores an image uploaded by the field "image" of the contact form as temporary file and answers with JSON.
-     *
-     * @return  void
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    public function upload(): void
-    {
-        try {
-            if ($this->input->getMethod() !== 'POST') {
-                throw new \RuntimeException(Text::_('JLIB_MEDIA_ERROR_UPLOAD_INPUT'), 405);
-            }
-
-            if (!$this->checkToken('post', false)) {
-                throw new \RuntimeException(Text::_('JINVALID_TOKEN_NOTICE'), 403);
-            }
-
-            $recordId = $this->input->getInt('id');
-
-            // The same permissions as on save
-            if (!($recordId ? $this->allowSave(['id' => $recordId], 'id') : $this->allowAdd())) {
-                throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
-            }
-
-            /** @var \Joomla\Component\Contact\Site\Model\FormModel $model */
-            $model = $this->getModel();
-            $form  = $model->getForm(['id' => $recordId], false);
-
-            // The form decides: upload field shown and not locked
-            if (
-                !$form || $form->getFieldAttribute('image', 'type') !== 'imageupload'
-                || $form->getFieldAttribute('image', 'disabled', 'false') === 'true'
-                || $form->getFieldAttribute('image', 'readonly', 'false') === 'true'
-            ) {
-                throw new \RuntimeException(Text::_('JERROR_ALERTNOAUTHOR'), 403);
-            }
-
-            $uploader = Factory::getContainer()->get(ImageUploader::class);
-            $folder   = $model->getImageUploadFolder();
-
-            if ($folder === null) {
-                throw new \RuntimeException(Text::_('JLIB_MEDIA_ERROR_UPLOAD_INPUT'), 400);
-            }
-
-            $data = $uploader->storeTempImage(
-                (array) $this->input->files->get('image', [], 'raw'),
-                $folder,
-                $model::IMAGE_UPLOAD_CONTEXT,
-                $uploader->getMaxUploadSize((int) $form->getFieldAttribute('image', 'maxsize', 0))
-            );
-
-            $this->sendJsonResponse($data);
-        } catch (\RuntimeException $e) {
-            $this->sendJsonResponse($e, $e->getCode() >= 400 && $e->getCode() < 600 ? $e->getCode() : 500);
-        }
-    }
-
-    /**
-     * Sends a JSON response and closes the application.
-     *
-     * @param   mixed    $data  The response data or an exception.
-     * @param   integer  $code  The HTTP status code.
-     *
-     * @return  void
-     *
-     * @since   __DEPLOY_VERSION__
-     */
-    private function sendJsonResponse($data, int $code = 200): void
-    {
-        $this->app->setHeader('Content-Type', 'application/json; charset=utf-8', true);
-        $this->app->setHeader('status', $code, true);
-        $this->app->sendHeaders();
-
-        echo new JsonResponse($data);
-
-        $this->app->close();
     }
 
     /**

@@ -12,7 +12,6 @@ namespace Joomla\CMS\Service\Provider;
 use Joomla\CMS\Image\ImageUploader as Uploader;
 use Joomla\DI\Container;
 use Joomla\DI\ServiceProviderInterface;
-use Joomla\Event\DispatcherInterface;
 
 // phpcs:disable PSR1.Files.SideEffects
 \defined('_JEXEC') or die;
@@ -39,7 +38,7 @@ class ImageUploader implements ServiceProviderInterface
         $container->share(
             Uploader::class,
             function (Container $container) {
-                return new Uploader($container->get(DispatcherInterface::class));
+                return new Uploader();
             },
             true
         );
