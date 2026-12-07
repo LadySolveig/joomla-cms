@@ -321,12 +321,19 @@ class JoomlaFieldImageUpload extends HTMLElement {
     const extension = file.name.split('.').pop().toLowerCase();
     const name = `upload-${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
 
+    const headers = { 'Content-Type': 'application/json' };
+
+    // Joomla.request sends the token itself if the page has it, a second header would be appended to the first
+    if (!Joomla.getOptions('csrf.token', '')) {
+      headers['X-CSRF-Token'] = csrfToken;
+    }
+
     return JoomlaFieldImageUpload.readFile(file).then((content) => new Promise((resolve, reject) => {
       Joomla.request({
         url: uploadUrl,
         method: 'POST',
         data: JSON.stringify({ name, content }),
-        headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrfToken },
+        headers,
         onBefore: (xhr) => {
           xhr.upload.onprogress = (event) => {
             if (event.lengthComputable) {
