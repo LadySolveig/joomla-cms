@@ -236,7 +236,9 @@ class ImageUploader
         }
 
         // No code in the content
-        if (!InputFilter::isSafeFile(['name' => $name, 'tmp_name' => $tmpName, 'size' => $size, 'error' => $error])) {
+        $descriptor = ['name' => $name, 'type' => (string) $imageInfo['mime'], 'tmp_name' => $tmpName, 'error' => $error, 'size' => $size];
+
+        if (!InputFilter::isSafeFile($descriptor)) {
             throw new \RuntimeException($formatMsg, 400);
         }
 
