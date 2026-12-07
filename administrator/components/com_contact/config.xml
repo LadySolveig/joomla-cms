@@ -1060,6 +1060,28 @@
 				<option value="1">JYES</option>
 			</field>
 		</fieldset>
+		<fieldset
+			name="integration_image_upload"
+			label="COM_CONTACT_FIELD_CONFIG_IMAGE_UPLOAD_LABEL"
+			>
+			<field
+				name="upload_directory"
+				type="text"
+				label="COM_CONTACT_FIELD_CONFIG_UPLOAD_DIRECTORY_LABEL"
+				description="COM_CONTACT_FIELD_CONFIG_UPLOAD_DIRECTORY_DESC"
+				default="contacts"
+				filter="path"
+			/>
+			<field
+				name="upload_maxsize"
+				type="number"
+				label="COM_CONTACT_FIELD_CONFIG_UPLOAD_MAXSIZE_LABEL"
+				description="COM_CONTACT_FIELD_CONFIG_UPLOAD_MAXSIZE_DESC"
+				min="0"
+				step="0.1"
+				filter="float"
+			/>
+		</fieldset>
 	</fieldset>
 	<fieldset
 		name="permissions"

@@ -454,7 +454,7 @@ class ContactController extends FormController implements UserFactoryAwareInterf
             }
 
             $helper = new ImageUploadHelper();
-            $folder = $helper->getUploadFolder($model::IMAGE_UPLOAD_DIRECTORY);
+            $folder = $model->getImageUploadFolder();
 
             if ($folder === null) {
                 throw new \RuntimeException(Text::_('JLIB_MEDIA_ERROR_UPLOAD_INPUT'), 400);
