@@ -113,7 +113,8 @@ class ImageUploader
     /**
      * Get the upload folder for a directory inside the image path of the media manager.
      *
-     * @param   string  $directory  The directory, relative to the image path, e.g. contacts.
+     * @param   string  $directory  The directory relative to the image path, e.g. contacts, or a value of the media field
+     *                              for directories, e.g. local-images:/contacts.
      *
      * @return  string|null  The folder relative to the site root, e.g. images/contacts, null if invalid.
      *
@@ -121,7 +122,17 @@ class ImageUploader
      */
     public function getUploadFolder(string $directory): ?string
     {
-        $root     = trim(ComponentHelper::getParams('com_media')->get('image_path', 'images'), '/');
+        $root = trim(ComponentHelper::getParams('com_media')->get('image_path', 'images'), '/');
+
+        // A value of the media field for directories, e.g. local-images:/contacts
+        if (str_contains($directory, ':')) {
+            [$adapter, $directory] = explode(':', $directory, 2);
+
+            if ($adapter !== 'local-' . $root) {
+                return null;
+            }
+        }
+
         $segments = explode('/', $root . '/' . trim(str_replace('\\', '/', $directory), '/'));
 
         foreach ($segments as $segment) {

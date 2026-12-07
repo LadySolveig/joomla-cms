@@ -1066,11 +1066,11 @@
 			>
 			<field
 				name="upload_directory"
-				type="text"
+				type="media"
 				label="COM_CONTACT_FIELD_CONFIG_UPLOAD_DIRECTORY_LABEL"
 				description="COM_CONTACT_FIELD_CONFIG_UPLOAD_DIRECTORY_DESC"
-				default="contacts"
-				filter="path"
+				preview="false"
+				types="directories"
 			/>
 			<field
 				name="upload_maxsize"
