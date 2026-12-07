@@ -38,7 +38,8 @@ extract($displayData);
 
 /** @var \Joomla\CMS\WebAsset\WebAssetManager $wa */
 $wa = Factory::getApplication()->getDocument()->getWebAssetManager();
-$wa->useStyle('webcomponent.field-imageupload')
+$wa->useStyle('webcomponent.field-media')
+    ->useStyle('webcomponent.field-imageupload')
     ->useScript('webcomponent.field-imageupload');
 
 Text::script('JLIB_FORM_FIELD_IMAGEUPLOAD_ERROR_FILESIZE');
