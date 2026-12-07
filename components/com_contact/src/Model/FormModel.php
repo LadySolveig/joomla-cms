@@ -279,7 +279,7 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
     }
 
     /**
-     * Deletes a replaced image, if it lies in the upload folder and no other contact uses it.
+     * Deletes a replaced image, if it lies in the upload folder, was named on save and no other contact uses it.
      *
      * @param   string   $image   The value of the replaced image.
      * @param   string   $folder  The upload folder.
@@ -295,6 +295,11 @@ class FormModel extends \Joomla\Component\Contact\Administrator\Model\ContactMod
 
         // Directly in the upload folder only
         if (!str_starts_with($path, $folder . '/') || str_contains(substr($path, \strlen($folder) + 1), '/') || str_contains($path, '..')) {
+            return;
+        }
+
+        // Only files named on save, e.g. jane-doe-1a2b3c4d.jpg: an image selected in the media manager stays
+        if (!preg_match('/-[a-f0-9]{8}\.[a-z0-9]+$/', $path)) {
             return;
         }
 

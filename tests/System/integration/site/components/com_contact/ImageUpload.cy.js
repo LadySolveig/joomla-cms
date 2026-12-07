@@ -64,6 +64,20 @@ describe('Test in frontend that the contact form', () => {
     getImage().should('equal', '');
   });
 
+  it('does not delete a removed image that was not uploaded with the form', () => {
+    setRules({ 'core.edit.own': { 2: 1 }, 'core.upload.image': { 2: 1 } });
+    cy.task('writeRelativeFile', { path: 'images/contacts/selected.jpg', content: '1' });
+    cy.task('queryDB', `UPDATE #__contact_details SET image = 'images/contacts/selected.jpg' WHERE id = ${contact.id}`);
+    openForm();
+
+    cy.get('joomla-field-imageupload [data-action="clear"]').click();
+    cy.get('.mb-2 > .btn-primary').click();
+
+    cy.checkForSystemMessage('Item saved.');
+    getImage().should('equal', '');
+    cy.readFile(`${Cypress.expose('cmsPath')}/images/contacts/selected.jpg`).should('equal', '1');
+  });
+
   it('does not save an image that was not uploaded with the form', () => {
     setRules({ 'core.edit.own': { 2: 1 }, 'core.upload.image': { 2: 1 } });
     openForm();
