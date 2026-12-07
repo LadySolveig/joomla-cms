@@ -10,13 +10,16 @@
 namespace Joomla\CMS\Helper;
 
 use Joomla\CMS\Component\ComponentHelper;
+use Joomla\CMS\Event\Model\AfterSaveEvent;
+use Joomla\CMS\Event\Model\BeforeSaveEvent;
 use Joomla\CMS\Factory;
+use Joomla\CMS\Filter\InputFilter;
 use Joomla\CMS\HTML\HTMLHelper;
 use Joomla\CMS\Language\Text;
+use Joomla\CMS\Plugin\PluginHelper;
 use Joomla\CMS\Uri\Uri;
 use Joomla\CMS\Utility\Utility;
 use Joomla\Filesystem\File;
-use Joomla\Filesystem\Folder;
 use Joomla\Filesystem\Path;
 
 // phpcs:disable PSR1.Files.SideEffects
@@ -150,6 +153,9 @@ class ImageUploadHelper
     /**
      * Store an uploaded image as temporary file {folder}/temp/{upload ID}.{extension} of the current session.
      *
+     * Triggers onContentBeforeSave and onContentAfterSave with the context com_media.file, like an upload in the
+     * media manager, so plugins (e.g. resizing) work for these images too.
+     *
      * @param   array    $file     The uploaded file (keys name, type, tmp_name, error, size).
      * @param   string   $folder   The upload folder, see getUploadFolder().
      * @param   string   $context  The context of the upload.
@@ -207,18 +213,65 @@ class ImageUploadHelper
             throw new \RuntimeException($formatMsg, 400);
         }
 
+        // No code in the content
+        if (!InputFilter::isSafeFile(['name' => $name, 'tmp_name' => $tmpName, 'size' => $size, 'error' => $error])) {
+            throw new \RuntimeException($formatMsg, 400);
+        }
+
+        // The file as the media manager describes it, e.g. adapter local-images and path /contacts/temp
+        $root              = trim(ComponentHelper::getParams('com_media')->get('image_path', 'images'), '/');
+        $object            = new \stdClass();
+        $object->adapter   = 'local-' . $root;
+        $object->name      = $name;
+        $object->path      = substr($folder, \strlen($root)) . '/' . self::TEMP_FOLDER;
+        $object->data      = (string) file_get_contents($tmpName);
+        $object->extension = $extension;
+
+        $dispatcher = Factory::getApplication()->getDispatcher();
+        PluginHelper::importPlugin('content', null, true, $dispatcher);
+        PluginHelper::importPlugin('media-action', null, true, $dispatcher);
+
+        $result = $dispatcher->dispatch('onContentBeforeSave', new BeforeSaveEvent('onContentBeforeSave', [
+            'context' => 'com_media.file',
+            'subject' => $object,
+            'isNew'   => true,
+            'data'    => $object,
+        ]))->getArgument('result', []);
+
+        if (\in_array(false, $result, true)) {
+            throw new \RuntimeException(Text::_('JLIB_MEDIA_ERROR_UPLOAD_INPUT'), 400);
+        }
+
         $path = $folder . '/' . self::TEMP_FOLDER . '/' . $name;
 
         try {
-            // Checks the content for code and creates the folder
-            $stored = File::upload($tmpName, Path::check(JPATH_ROOT . '/' . $path, JPATH_ROOT));
+            $file = Path::check(JPATH_ROOT . '/' . $path, JPATH_ROOT);
+
+            // Creates the folder
+            if (!File::write($file, $object->data)) {
+                throw new \RuntimeException(Text::_('JLIB_MEDIA_ERROR_UPLOAD_INPUT'), 500);
+            }
+        } catch (\RuntimeException $e) {
+            throw $e;
         } catch (\Exception $e) {
             throw new \RuntimeException(Text::_('JLIB_MEDIA_ERROR_UPLOAD_INPUT'), 500, $e);
         }
 
-        if (!$stored) {
+        // Plugins may have changed the image
+        $imageInfo = @getimagesize($file);
+
+        if (!$imageInfo || !str_starts_with((string) ($imageInfo['mime'] ?? ''), 'image/')) {
+            File::delete($file);
+
             throw new \RuntimeException($formatMsg, 400);
         }
+
+        $dispatcher->dispatch('onContentAfterSave', new AfterSaveEvent('onContentAfterSave', [
+            'context' => 'com_media.file',
+            'subject' => $object,
+            'isNew'   => true,
+            'data'    => $object,
+        ]));
 
         // Earlier uploads of the session with another extension
         $this->removeTempImages($folder, $context, $extension);
