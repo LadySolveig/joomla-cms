@@ -217,6 +217,7 @@ class ExtensionHelper
         ['plugin', 'calendar', 'fields', 0],
         ['plugin', 'checkboxes', 'fields', 0],
         ['plugin', 'color', 'fields', 0],
+        ['plugin', 'contact', 'fields', 0],
         ['plugin', 'editor', 'fields', 0],
         ['plugin', 'imagelist', 'fields', 0],
         ['plugin', 'integer', 'fields', 0],
