@@ -315,6 +315,8 @@ class JoomlaFieldImageUpload extends HTMLElement {
               this.setProgress((event.loaded / event.total) * 100);
             }
           };
+          // The file is sent, the bar stays full until the server has answered
+          xhr.upload.onload = () => this.setProgress(100);
         },
         onSuccess: (response) => {
           try {
